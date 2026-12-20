@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- connect-src 'none': la página no puede enviar datos a ningún servidor. -->
+  <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; object-src 'none'; base-uri 'none'">
+  <meta name="description" content="Registra tus deudas y mira cuándo terminas de pagar y por cuál empezar. Todo se calcula en tu navegador.">
+  <meta name="color-scheme" content="light dark">
+  <title>Salida de deudas</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%232b4ba8'/><path d='M3 4l4 4 2-2 4 6' stroke='white' stroke-width='2' fill='none'/></svg>">
+  <link rel="stylesheet" href="src/css/styles.css">
+</head>
+<body>
+  <header class="barra">
+    <strong class="marca">Salida de deudas</strong>
+    <button type="button" class="btn discreto" data-accion="ajustes">Ajustes y copia</button>
+  </header>
+
+  <main>
+    <p id="aviso" class="aviso" role="status" hidden></p>
+
+    <section id="inicio" class="inicio" hidden>
+      <h1>Mira cuándo terminas de pagar y por cuál deuda empezar</h1>
+      <p>Anota a quién le debes, cuánto y la cuota mensual. Tus datos se quedan en este navegador: no hay cuenta ni servidor.</p>
+      <div class="acciones">
+        <button type="button" class="btn principal" data-accion="nueva-deuda">Agregar mi primera deuda</button>
+        <button type="button" class="btn" data-accion="ejemplo">Ver un ejemplo</button>
+        <button type="button" class="btn" data-accion="abrir-copia">Abrir una copia</button>
+      </div>
+    </section>
+
+    <div id="app" hidden>
+      <nav class="saltos" aria-label="Secciones">
+        <a href="#resumen">Resumen</a><a href="#sec-deudas">Deudas</a><a href="#sec-simulador">Probar abonos</a><a href="#sec-estrategia">Estrategia</a><a href="#sec-graficos">Gráficos</a><a href="#sec-pagos">Pagos</a>
+      </nav>
+      <div id="banda-ejemplo" class="aviso" hidden>
+        Estás viendo datos ficticios.
+        <button type="button" class="btn discreto" data-accion="empezar">Empezar con mis datos</button>
+      </div>
+
+      <section id="resumen" class="talonario" aria-labelledby="t-salida">
+        <div id="salida"></div>
+        <div class="palanca" id="palanca">
+          <div class="campo">
+            <label for="extra">¿Y si abono un extra cada mes?</label>
+            <div class="deslizador">
+              <input type="range" id="extra" min="0" value="0">
+              <input id="extra-monto" inputmode="decimal" autocomplete="off" aria-label="Extra mensual, en cifras">
+            </div>
+            <small id="e-extra" class="error"></small>
+          </div>
+          <label class="check"><input type="checkbox" id="reinvertir"> Cuando cierre una deuda, seguir pagando lo mismo y pasar esa cuota a la siguiente</label>
+          <p id="efecto" class="efecto" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <section aria-labelledby="t-salud" class="dos">
+        <div>
+          <h2 id="t-salud">Tu salud financiera</h2>
+          <form id="f-ingreso" class="campo en-linea">
+            <label for="ingreso">¿Cuánto ganas al mes?</label>
+            <input id="ingreso" inputmode="decimal" autocomplete="off" aria-describedby="e-ingreso">
+            <small id="e-ingreso" class="error"></small>
+          </form>
+          <div id="salud"></div>
+        </div>
+        <div>
+          <h2>Lo que conviene saber</h2>
+          <ul id="insights" class="insights"></ul>
+        </div>
+      </section>
+
+      <section id="sec-deudas" aria-labelledby="t-deudas">
+        <div class="cabeza">
+          <h2 id="t-deudas">Tus deudas, en orden de prioridad</h2>
+          <button type="button" class="btn principal" data-accion="nueva-deuda">Agregar deuda</button>
+        </div>
+        <div id="deudas"></div>
+      </section>
+
+      <section id="sec-simulador" aria-labelledby="t-sim">
+        <h2 id="t-sim">¿Y si abono hoy a una deuda?</h2>
+        <div class="dos">
+          <div>
+            <fieldset>
+              <legend>Escribe cuánto abonarías; no se registra como pago</legend>
+              <div id="abonos"></div>
+            </fieldset>
+            <button type="button" class="btn discreto" data-accion="limpiar-simulacion">Volver a mi plan actual</button>
+          </div>
+          <div id="resultado" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <section id="sec-estrategia" aria-labelledby="t-comp">
+        <h2 id="t-comp">¿Por cuál deuda empiezo?</h2>
+        <div id="comparador"></div>
+      </section>
+
+      <section id="sec-graficos" aria-labelledby="t-graf">
+        <h2 id="t-graf">Tus deudas en gráficos</h2>
+        <div class="graficos">
+          <figure class="ancho">
+            <figcaption>Deuda total mes a mes</figcaption>
+            <div class="lienzo"><canvas id="g-linea" role="img" aria-label="Proyección de la deuda total mes a mes"></canvas></div>
+            <details><summary>Ver en tabla</summary><div id="tb-linea" class="tabla"></div></details>
+          </figure>
+          <figure>
+            <figcaption>Saldo por deuda, antes y después
+              <select id="horizonte" aria-label="Momento del después">
+                <option value="0">justo tras los abonos</option><option value="3">en 3 meses</option>
+                <option value="6">en 6 meses</option><option value="12" selected>en 12 meses</option>
+                <option value="24">en 24 meses</option>
+              </select>
+            </figcaption>
+            <div class="lienzo"><canvas id="g-barras" role="img" aria-label="Saldo de cada deuda antes y después del plan"></canvas></div>
+            <details><summary>Ver en tabla</summary><div id="tb-barras" class="tabla"></div></details>
+          </figure>
+          <figure>
+            <figcaption>A quién le debes</figcaption>
+            <div class="dona"><div class="lienzo"><canvas id="g-dona" role="img" aria-label="Porcentaje de la deuda por acreedor"></canvas></div><ul id="ley-dona" class="leyenda"></ul></div>
+          </figure>
+          <figure class="ancho">
+            <figcaption>Vencimientos de los próximos 60 días</figcaption>
+            <div class="lienzo"><canvas id="g-tiempo" role="img" aria-label="Línea de tiempo de vencimientos"></canvas></div>
+            <details><summary>Ver en tabla</summary><div id="tb-tiempo" class="tabla"></div></details>
+          </figure>
+        </div>
+      </section>
+
+      <section id="sec-pagos" aria-labelledby="t-hist">
+        <h2 id="t-hist">Lo que ya has pagado</h2>
+        <div id="historial"></div>
+        <p class="nota">Tus datos solo están en este navegador. <button type="button" class="btn discreto" data-accion="guardar-copia">Guardar copia</button></p>
+      </section>
+    </div>
+  </main>
+
+  <footer>Estas cifras son una guía, no asesoría financiera. No incluyen seguros, comisiones ni mora; confirma siempre el saldo con tu acreedor.</footer>
+
+  <dialog id="d-deuda" aria-labelledby="td-deuda">
+    <form id="f-deuda" novalidate>
+      <h2 id="td-deuda"></h2>
+      <div class="campo"><label for="acreedor">¿A quién le debes?</label>
+        <input id="acreedor" maxlength="60" autocomplete="off" aria-describedby="e-acreedor"><small id="e-acreedor" class="error"></small></div>
+      <div class="campo"><label for="saldo">Saldo total hoy</label>
+        <input id="saldo" inputmode="decimal" autocomplete="off" aria-describedby="h-saldo e-saldo"><small id="h-saldo">El que aparece en tu extracto o en la app del acreedor.</small><small id="e-saldo" class="error"></small></div>
+      <div class="campo"><label for="cuota">Cuota mensual</label>
+        <input id="cuota" inputmode="decimal" autocomplete="off" aria-describedby="h-cuota e-cuota"><small id="h-cuota">Si no tiene cuota fija, escribe 0.</small><small id="e-cuota" class="error"></small></div>
+      <div class="par">
+        <div class="campo"><label for="tasa">Tasa de interés, % (opcional)</label>
+          <input id="tasa" inputmode="decimal" autocomplete="off" aria-describedby="e-tasa"><small id="e-tasa" class="error"></small></div>
+        <div class="campo"><label for="tipo-tasa">Tipo de tasa</label>
+          <select id="tipo-tasa"><option value="EA">Efectiva anual (E.A.)</option><option value="MV">Mensual (M.V.)</option></select></div>
+      </div>
+      <div class="campo"><label for="vence">Cuota más antigua sin pagar (opcional)</label>
+        <input id="vence" type="date" aria-describedby="h-vence e-vence"><small id="h-vence">Si estás al día, es la fecha de la próxima cuota.</small><small id="e-vence" class="error"></small></div>
+      <div class="acciones"><button class="btn principal">Guardar deuda</button><button class="btn" id="otra" value="otra">Guardar y agregar otra</button><button type="button" class="btn" data-accion="cerrar">Cancelar</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="d-pago" aria-labelledby="td-pago">
+    <form id="f-pago" novalidate>
+      <h2 id="td-pago"></h2>
+      <p id="pago-saldo"></p>
+      <div class="campo"><label for="monto">¿Cuánto pagaste?</label>
+        <input id="monto" inputmode="decimal" autocomplete="off" aria-describedby="e-monto"><small id="e-monto" class="error"></small></div>
+      <div class="campo"><label for="fecha">Fecha del pago</label>
+        <input id="fecha" type="date" aria-describedby="e-fecha"><small id="e-fecha" class="error"></small></div>
+      <label class="check" id="l-cubre"><input type="checkbox" id="cubre"> <span></span></label>
+      <div class="acciones"><button class="btn principal">Registrar pago</button><button type="button" class="btn" data-accion="cerrar">Cancelar</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="d-ajustes" aria-labelledby="td-ajustes">
+    <form id="f-ajustes" novalidate>
+      <h2 id="td-ajustes">Ajustes y copia</h2>
+      <div class="campo"><label for="moneda">Moneda</label><select id="moneda" aria-describedby="h-moneda"></select><small id="h-moneda">Cambia el símbolo, no convierte los montos.</small></div>
+      <div class="campo"><label for="supuesta">Tasa supuesta para deudas sin tasa, % E.A.</label>
+        <input id="supuesta" inputmode="decimal" autocomplete="off" aria-describedby="h-supuesta e-supuesta"><small id="h-supuesta">Con 0, los resultados estimados son el mejor caso: en la realidad tardarás más.</small><small id="e-supuesta" class="error"></small></div>
+      <div class="acciones"><button class="btn principal">Guardar ajustes</button><button type="button" class="btn" data-accion="cerrar">Cancelar</button></div>
+      <h3>Copia de seguridad</h3>
+      <p>Si borras los datos del navegador, pierdes tus deudas. Guarda una copia de vez en cuando; también sirve para pasarlas a otro equipo.</p>
+      <div class="acciones">
+        <button type="button" class="btn" data-accion="guardar-copia">Guardar copia</button>
+        <button type="button" class="btn" data-accion="abrir-copia">Abrir una copia</button>
+        <button type="button" class="btn peligro" data-accion="borrar-todo">Borrar todo</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="d-confirma" aria-labelledby="td-confirma">
+    <h2 id="td-confirma"></h2>
+    <p id="confirma-texto"></p>
+    <div class="acciones"><button type="button" class="btn peligro" id="confirma-si"></button><button type="button" class="btn" data-accion="cerrar">Cancelar</button></div>
+  </dialog>
+
+  <div id="brindis" class="brindis" role="status"></div>
+
+  <input type="file" id="archivo" accept="application/json,.json" hidden>
+
+  <script src="vendor/chart.umd.js"></script>
+  <script src="src/js/util.js"></script>
+  <script src="src/js/finanzas.js"></script>
+  <script src="src/js/analisis.js"></script>
+  <script src="src/js/datos.js"></script>
+  <script src="src/js/vista.js"></script>
+  <script src="src/js/graficos.js"></script>
+  <script src="src/js/main.js"></script>
+</body>
+</html>

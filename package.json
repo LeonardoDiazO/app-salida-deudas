@@ -1,0 +1,16 @@
+{
+  "name": "app-salida-deudas",
+  "version": "1.0.0",
+  "description": "Analiza tus deudas y simula cómo salir de ellas. Todo se calcula en el navegador.",
+  "private": true,
+  "scripts": {
+    "test": "node --test",
+    "vendor": "node -e \"require('fs').copyFileSync('node_modules/chart.js/dist/chart.umd.js','vendor/chart.umd.js')\""
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "chart.js": "4.6.3"
+  }
+}
