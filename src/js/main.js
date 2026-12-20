@@ -128,11 +128,68 @@
     if (ev.submitter && ev.submitter.value === "otra") abrirDeuda();
   });
 
-  let tocoCubre = false;
+  /* Pantallazos: la misma mecánica sirve al registrar un pago y desde el historial. */
+  let imagenPago = null, pagoEnRecibo = null, turno = 0;
+  const FALLO = "No se pudo guardar la imagen en este navegador. Puede faltar espacio o estar en modo privado.";
+  function muestra(img, blob) {
+    if (img.src) URL.revokeObjectURL(img.src);
+    img.hidden = !blob;
+    if (blob) img.src = URL.createObjectURL(blob); else img.removeAttribute("src");
+  }
+  /* turno evita que una imagen lenta caiga en otro pago abierto después. */
+  async function elegir(campo, archivo, usar) {
+    const mio = ++turno;
+    error(campo, "");
+    if (!archivo) return usar(null);
+    try { const b = await SD.recibos.preparar(archivo); if (mio === turno) await usar(b); } catch (e) { if (mio === turno) error(campo, e.message); }
+  }
+  const usarEnPago = b => { imagenPago = b; muestra($("vista-pantallazo"), b); };
+  async function usarEnRecibo(b) {
+    const p = datos.pagos.find(p => p.id === pagoEnRecibo);
+    if (!b || !p) return;
+    try { await SD.recibos.poner(p.id, b); } catch (e) { throw new Error(FALLO); }
+    p.recibo = true;
+    $("d-recibo").close();
+    cambia();
+    brindis("Guardaste el pantallazo.");
+  }
+  $("pantallazo").addEventListener("change", ev => { imagenPago = null; elegir("pantallazo", ev.target.files[0], usarEnPago); });
+  $("recibo").addEventListener("change", ev => { if (ev.target.files[0]) elegir("recibo", ev.target.files[0], usarEnRecibo); });
+  const pegar = (dialogo, campo, usar) => $(dialogo).addEventListener("paste", ev => {
+    const f = [...ev.clipboardData.files].find(f => f.type.startsWith("image/"));
+    if (f) { ev.preventDefault(); $(campo).value = ""; elegir(campo, f, usar); }
+  });
+  pegar("d-pago", "pantallazo", usarEnPago);
+  pegar("d-recibo", "recibo", usarEnRecibo);
+  for (const d of ["d-pago", "d-recibo"]) $(d).addEventListener("close", () => { turno++; imagenPago = null; muestra($("vista-pantallazo"), null); muestra($("vista-recibo"), null); });
+  async function abrirRecibo(id) {
+    const p = datos.pagos.find(p => p.id === id), mio = ++turno;
+    pagoEnRecibo = id;
+    limpiarErrores($("d-recibo"));
+    $("recibo").value = "";
+    $("td-recibo").textContent = "Pago de " + m(p.monto) + " a " + estadoDe(p.deudaId).acreedor;
+    $("l-recibo").textContent = p.recibo ? "Cambiar el pantallazo" : "Agregar pantallazo";
+    $("quitar-recibo").hidden = !p.recibo;
+    $("d-recibo").showModal();
+    if (!p.recibo) return;
+    const b = await SD.recibos.leer(id).catch(() => null);
+    if (mio !== turno) return;
+    if (b) muestra($("vista-recibo"), b); else error("recibo", "No se encontró la imagen en este navegador. Puedes agregarla otra vez.");
+  }
+  $("quitar-recibo").addEventListener("click", () => {
+    const p = datos.pagos.find(p => p.id === pagoEnRecibo);
+    confirmar("¿Quitar el pantallazo?", "El pago se conserva. La imagen se borra de este navegador.", "Quitar", () => {
+      p.recibo = false; olvidar([p.id]); $("d-recibo").close(); cambia(); });
+  });
+  const olvidar = ids => SD.recibos.quitar(ids).catch(() => aviso("No se pudo borrar un pantallazo de este navegador."));
+  const olvidarTodos = () => SD.recibos.reemplazar({}).catch(() => aviso("No se pudieron borrar los pantallazos de este navegador."));
+
+  let tocoCubre = false, guardando = false;
   function abrirPago(id) {
     const e = estadoDe(id);
     deudaEnForm = id; tocoCubre = false;
     limpiarErrores($("f-pago"));
+    imagenPago = null; $("pantallazo").value = ""; muestra($("vista-pantallazo"), null);
     $("td-pago").textContent = "Registrar pago a " + e.acreedor;
     $("pago-saldo").textContent = "Debes " + m(e.saldo) + ".";
     $("monto").value = e.cuota ? plano(Math.min(e.cuota, e.saldo)) : "";
@@ -147,8 +204,9 @@
     const e = estadoDe(deudaEnForm), n = SD.leerMonto($("monto").value);
     if (!tocoCubre && e.vence) $("cubre").checked = n !== null && n > 0 && n >= Math.min(Math.floor(e.cuota), Math.floor(e.saldo));
   });
-  $("f-pago").addEventListener("submit", ev => {
+  $("f-pago").addEventListener("submit", async ev => {
     ev.preventDefault();
+    if (guardando) return;
     const e = estadoDe(deudaEnForm), fecha = $("fecha").value;
     /* Pagar "todo" escrito en pesos enteros cierra la deuda aunque el saldo tenga centavos. */
     let monto = $("monto").value === plano(e.saldo) ? e.saldo : SD.leerMonto($("monto").value);
@@ -157,7 +215,13 @@
       error("fecha", !SD.esFecha(fecha) ? "Escribe la fecha del pago." : fecha > hoy ? "La fecha no puede ser futura." : "")
     ].every(Boolean);
     if (!ok) return alPrimerError(ev.target);
-    datos.pagos.push({ id: SD.nuevoId("p"), deudaId: e.id, monto, fecha, cubreCuota: Boolean(e.vence) && $("cubre").checked });
+    const pago = { id: SD.nuevoId("p"), deudaId: e.id, monto, fecha, cubreCuota: Boolean(e.vence) && $("cubre").checked, recibo: false };
+    if ($("pantallazo").files[0] && !imagenPago) return error("pantallazo", $("e-pantallazo").textContent || "La imagen aún se está preparando. Intenta de nuevo en un momento.");
+    if (imagenPago) {
+      guardando = true;
+      try { await SD.recibos.poner(pago.id, imagenPago); pago.recibo = true; } catch (x) { return error("pantallazo", FALLO + " Quita la imagen para registrar solo el pago."); } finally { guardando = false; }
+    }
+    datos.pagos.push(pago);
     $("d-pago").close();
     cambia();
     const queda = estadoDe(e.id);
@@ -215,8 +279,10 @@
     document.querySelector('input[name=estrategia][value="' + v + '"]').focus();
   });
 
-  function guardarCopia() {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(datos, null, 2)], { type: "application/json" }));
+  async function guardarCopia() {
+    let recibos;
+    try { recibos = await SD.recibos.exportar(datos.pagos.filter(p => p.recibo).map(p => p.id)); } catch (e) { $("d-ajustes").close(); return aviso("No se pudieron leer los pantallazos, así que no se guardó la copia. Recarga la página e intenta de nuevo."); }
+    const url = URL.createObjectURL(new Blob([JSON.stringify(Object.assign({}, datos, { recibos }), null, 2)], { type: "application/json" }));
     const a = document.createElement("a");
     a.href = url; a.download = "salida-deudas-" + hoy + ".json"; a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -225,12 +291,21 @@
     const archivo = $("archivo").files[0];
     $("archivo").value = "";
     if (!archivo) return;
-    let nuevos;
-    try { nuevos = SD.validar(JSON.parse(await archivo.text())); } catch (e) {
+    let nuevos, imagenes;
+    try {
+      const x = JSON.parse(await archivo.text());
+      nuevos = SD.validar(x);
+      imagenes = await SD.recibos.importar(SD.validarRecibos(x.recibos, nuevos.pagos));
+      nuevos.pagos.forEach(p => { p.recibo = p.id in imagenes; });
+    } catch (e) {
       $("d-ajustes").close();
       return aviso("No se abrió la copia. " + (e instanceof SyntaxError ? "El archivo está dañado o no es de esta app." : e.message));
     }
-    const abrir = () => { reiniciar(); datos = nuevos; $("d-ajustes").close(); cambia(); };
+    const abrir = async () => {
+      try { await SD.recibos.reemplazar(imagenes); } catch (e) {
+        if (Object.keys(imagenes).length) { $("d-ajustes").close(); return aviso("No se abrió la copia: no hay espacio en este navegador para sus pantallazos."); }
+      }
+      reiniciar(); datos = nuevos; $("d-ajustes").close(); cambia(); };
     if (!datos.deudas.length) return abrir();
     confirmar("¿Reemplazar tus datos?", "La copia tiene " + SD.plural(nuevos.deudas.length, "deuda", "deudas") + " y reemplaza todo lo que hay ahora en este navegador.", "Reemplazar", abrir);
   });
@@ -241,12 +316,14 @@
     pagar: abrirPago,
     cerrar: (_, b) => b.closest("dialog").close(),
     ejemplo: () => { datos = SD.ejemplo(hoy); cambia(); },
-    empezar: () => confirmar("¿Borrar el ejemplo?", "Se borran las deudas ficticias y lo que hayas agregado mientras lo veías.", "Borrar y empezar", () => { reiniciar(); cambia(); }),
-    "borrar-deuda": id => { const e = estadoDe(id); confirmar("¿Borrar " + e.acreedor + "?", "También se borran sus pagos del historial. Si ya la pagaste, puedes dejarla: cuenta en tu progreso.", "Borrar deuda", () => {
-      datos.deudas = datos.deudas.filter(d => d.id !== id); datos.pagos = datos.pagos.filter(p => p.deudaId !== id); cambia(); }); },
-    "borrar-pago": id => { const p = datos.pagos.find(p => p.id === id); confirmar("¿Borrar este pago?", "El saldo vuelve a subir " + m(p.monto) + (p.cubreCuota ? " y el vencimiento retrocede un mes." : "."), "Borrar pago", () => {
-      datos.pagos = datos.pagos.filter(x => x.id !== id); cambia(); }); },
-    "borrar-todo": () => confirmar("¿Borrar todo?", "Se borran todas las deudas, los pagos y los ajustes de este navegador. No se puede deshacer.", "Borrar todo", () => { reiniciar(); $("d-ajustes").close(); cambia(); }),
+    empezar: () => confirmar("¿Borrar el ejemplo?", "Se borran las deudas ficticias y lo que hayas agregado mientras lo veías.", "Borrar y empezar", () => { reiniciar(); cambia(); olvidarTodos(); }),
+    "borrar-deuda": id => { const e = estadoDe(id); confirmar("¿Borrar " + e.acreedor + "?", "También se borran sus pagos y pantallazos. Si ya la pagaste, puedes dejarla: cuenta en tu progreso.", "Borrar deuda", () => {
+      const suyos = datos.pagos.filter(p => p.deudaId === id && p.recibo).map(p => p.id);
+      datos.deudas = datos.deudas.filter(d => d.id !== id); datos.pagos = datos.pagos.filter(p => p.deudaId !== id); cambia(); if (suyos.length) olvidar(suyos); }); },
+    "borrar-pago": id => { const p = datos.pagos.find(p => p.id === id); confirmar("¿Borrar este pago?", "El saldo vuelve a subir " + m(p.monto) + (p.cubreCuota ? " y el vencimiento retrocede un mes." : ".") + (p.recibo ? " También se borra su pantallazo." : ""), "Borrar pago", () => {
+      datos.pagos = datos.pagos.filter(x => x.id !== id); cambia(); if (p.recibo) olvidar([id]); }); },
+    recibo: abrirRecibo,
+    "borrar-todo": () => confirmar("¿Borrar todo?", "Se borran todas las deudas, los pagos, los pantallazos y los ajustes de este navegador. No se puede deshacer.", "Borrar todo", () => { reiniciar(); $("d-ajustes").close(); cambia(); olvidarTodos(); }),
     "abonar-todo": id => { prueba.abonos[id] = estadoDe(id).saldo; $("ab-" + id).value = plano(prueba.abonos[id]); $("eab-" + id).textContent = ""; pintarPrueba(); },
     "limpiar-simulacion": () => { prueba.abonos = {}; prueba.extra = 0; prueba.reinvertir = false; $("e-extra").textContent = ""; pintar(); },
     "guardar-copia": guardarCopia,

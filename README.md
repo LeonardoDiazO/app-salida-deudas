@@ -13,7 +13,7 @@ O abre `index.html` en el navegador, o sírvela en local:
 python -m http.server 8080 --bind 127.0.0.1
 ```
 
-Los datos quedan en ese navegador. Para pasarlos a otro equipo, usa **Ajustes y copia**.
+Los datos y los pantallazos de los pagos quedan en ese navegador. Para pasarlos a otro equipo, usa **Ajustes y copia**.
 
 ## Desarrollo
 
@@ -28,6 +28,7 @@ npm install && npm run vendor   # solo para actualizar vendor/chart.umd.js
 | Saldos, vencimientos y simulación | `src/js/finanzas.js` |
 | Semáforo, prioridades, recomendación e insights | `src/js/analisis.js` |
 | Validación, copia, ejemplo y guardado | `src/js/datos.js` |
+| Pantallazos de los pagos (IndexedDB) | `src/js/recibos.js` |
 | HTML de cada sección | `src/js/vista.js` |
 | Gráficos (Chart.js 4.6.3, MIT) | `src/js/graficos.js` |
 | Estado, eventos y formularios | `src/js/main.js` |

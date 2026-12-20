@@ -170,3 +170,11 @@ test("una copia válida va y vuelve; una dañada se rechaza con motivo", () => {
   assert.throws(rompe(x => { x.pagos[0].monto = 9e9; }), /superan/);
   assert.equal(SD.esc('<b a="1">'), "&lt;b a=&quot;1&quot;&gt;");
 });
+
+test("los pantallazos de una copia: solo imágenes JPEG de pagos que existen", () => {
+  const pagos = [{ id: "p1" }], img = "data:image/jpeg;base64,/9j/4AAQ";
+  assert.deepEqual(SD.validarRecibos(undefined, pagos), {});
+  assert.deepEqual(SD.validarRecibos({ p1: img }, pagos), { p1: img });
+  for (const malo of [{ otro: img }, { p1: "data:image/svg+xml;base64,AAAA" }, { p1: "javascript:alert(1)" }, { p1: 5 }, [img], "x"])
+    assert.throws(() => SD.validarRecibos(malo, pagos), /dañados/);
+});

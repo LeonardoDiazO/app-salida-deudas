@@ -163,7 +163,8 @@
       formula(["Reducción = suma de pagos registrados ÷ suma de saldos registrados = " + m(prog.reducido) + " ÷ " + m(prog.inicial) + ".", "Si corriges el saldo de una deuda, su saldo registrado pasa a ser el nuevo saldo más lo que ya pagaste."]) +
       (pagos.length ? '<div class="tabla"><table><thead><tr><th scope="col">Fecha</th><th scope="col">Deuda</th><th scope="col">Pago</th><td></td></tr></thead><tbody>' +
         pagos.map((p, k) => [p, k]).sort(([a, i], [b, j]) => b.fecha.localeCompare(a.fecha) || j - i).map(([p]) => "<tr><td>" + SD.fechaLarga(p.fecha) + "</td><td>" + esc(nombre(p.deudaId)) + "</td><td>" + m(p.monto) +
-          '</td><td><button type="button" class="btn discreto peligro" data-accion="borrar-pago" data-id="' + p.id + '" aria-label="Borrar el pago de ' + esc(m(p.monto) + " a " + nombre(p.deudaId)) + '">Borrar</button></td></tr>').join("") + "</tbody></table></div>"
+          '</td><td><button type="button" class="btn discreto" data-accion="recibo" data-id="' + p.id + '" aria-label="' + (p.recibo ? "Ver" : "Agregar") + " pantallazo del pago a " + esc(nombre(p.deudaId)) + '">' + (p.recibo ? "Ver pantallazo" : "Agregar pantallazo") +
+          '</button> <button type="button" class="btn discreto peligro" data-accion="borrar-pago" data-id="' + p.id + '" aria-label="Borrar el pago de ' + esc(m(p.monto) + " a " + nombre(p.deudaId)) + '">Borrar</button></td></tr>').join("") + "</tbody></table></div>"
         : "<p>Cuando registres un pago en una deuda, aparecerá aquí.</p>");
   };
 })(window.SD);

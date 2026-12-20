@@ -48,11 +48,24 @@
       if (!p || !id(p.id) || pagos.has(p.id) || !deudas.has(p.deudaId) || !num(p.monto, 0.01) || !SD.esFecha(p.fecha))
         falla("Pago " + (k + 1) + ": datos inválidos.");
       pagos.add(p.id);
-      return { id: p.id, deudaId: p.deudaId, monto: p.monto, fecha: p.fecha, cubreCuota: p.cubreCuota === true };
+      return { id: p.id, deudaId: p.deudaId, monto: p.monto, fecha: p.fecha, cubreCuota: p.cubreCuota === true, recibo: p.recibo === true };
     });
     for (const d of r.deudas) {
       const pagado = r.pagos.filter(p => p.deudaId === d.id).reduce((s, p) => s + p.monto, 0);
       if (pagado > d.saldoInicial + 0.01) falla("Los pagos de " + d.acreedor + " superan su saldo.");
+    }
+    return r;
+  };
+
+  /* Pantallazos que vienen en una copia: solo imágenes, y solo de pagos que existan. */
+  SD.validarRecibos = function (x, pagos) {
+    const r = {}, ids = new Set(pagos.map(p => p.id));
+    if (x == null) return r;
+    if (typeof x !== "object" || Array.isArray(x)) throw new Error("Los pantallazos de la copia están dañados.");
+    for (const [id, t] of Object.entries(x)) {
+      if (!ids.has(id) || typeof t !== "string" || !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(t))
+        throw new Error("Los pantallazos de la copia están dañados.");
+      r[id] = t;
     }
     return r;
   };
@@ -71,8 +84,8 @@
       d(4, "Cooperativa", 3200000, 190000, 17, h(21))
     ];
     r.pagos = [
-      { id: "ej-p1", deudaId: "ej-3", monto: 138000, fecha: h(-18), cubreCuota: true },
-      { id: "ej-p2", deudaId: "ej-2", monto: 400000, fecha: h(-12), cubreCuota: false }
+      { id: "ej-p1", deudaId: "ej-3", monto: 138000, fecha: h(-18), cubreCuota: true, recibo: false },
+      { id: "ej-p2", deudaId: "ej-2", monto: 400000, fecha: h(-12), cubreCuota: false, recibo: false }
     ];
     return r;
   };

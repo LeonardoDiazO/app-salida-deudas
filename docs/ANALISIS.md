@@ -44,6 +44,12 @@ calcular todo en el navegador, así que sumarla a uno de ellos solo mezclaría l
 - **Recomendación**: sin ninguna tasa o con cuotas sobre 40 % del ingreso, flujo de caja. En otro caso,
   la de menos intereses; si la diferencia es menor al 1 %, la que cierre antes la primera deuda.
 
+## Pantallazos de los pagos
+
+Cada pago admite una imagen, al registrarlo o después desde el historial. Se guarda en IndexedDB, porque
+`localStorage` no tiene espacio para imágenes. Antes se redibuja a 2000 px como máximo, lo que reduce el
+peso y quita metadatos. La copia de seguridad las incluye. La app no lee el monto de la imagen.
+
 ## Interpretaciones del requerimiento
 
 - "Costo por liquidar" es el número de cuotas que faltan sin contar intereses.

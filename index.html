@@ -169,8 +169,19 @@
       <div class="campo"><label for="fecha">Fecha del pago</label>
         <input id="fecha" type="date" aria-describedby="e-fecha"><small id="e-fecha" class="error"></small></div>
       <label class="check" id="l-cubre"><input type="checkbox" id="cubre"> <span></span></label>
+      <div class="campo"><label for="pantallazo">Pantallazo del pago (opcional)</label>
+        <input id="pantallazo" type="file" accept="image/*" aria-describedby="h-pantallazo e-pantallazo"><small id="h-pantallazo">Elige la imagen o pégala con Ctrl+V. Se guarda solo en este navegador.</small><small id="e-pantallazo" class="error"></small>
+        <img id="vista-pantallazo" class="recibo mini" alt="Pantallazo elegido" hidden></div>
       <div class="acciones"><button class="btn principal">Registrar pago</button><button type="button" class="btn" data-accion="cerrar">Cancelar</button></div>
     </form>
+  </dialog>
+
+  <dialog id="d-recibo" aria-labelledby="td-recibo">
+    <h2 id="td-recibo"></h2>
+    <img id="vista-recibo" class="recibo" alt="Pantallazo del pago" hidden>
+    <div class="campo"><label for="recibo" id="l-recibo"></label>
+      <input id="recibo" type="file" accept="image/*" aria-describedby="h-recibo e-recibo"><small id="h-recibo">Elige la imagen o pégala con Ctrl+V.</small><small id="e-recibo" class="error"></small></div>
+    <div class="acciones"><button type="button" class="btn" data-accion="cerrar">Cerrar</button><button type="button" class="btn peligro" id="quitar-recibo">Quitar pantallazo</button></div>
   </dialog>
 
   <dialog id="d-ajustes" aria-labelledby="td-ajustes">
@@ -181,7 +192,7 @@
         <input id="supuesta" inputmode="decimal" autocomplete="off" aria-describedby="h-supuesta e-supuesta"><small id="h-supuesta">Con 0, los resultados estimados son el mejor caso: en la realidad tardarás más.</small><small id="e-supuesta" class="error"></small></div>
       <div class="acciones"><button class="btn principal">Guardar ajustes</button><button type="button" class="btn" data-accion="cerrar">Cancelar</button></div>
       <h3>Copia de seguridad</h3>
-      <p>Si borras los datos del navegador, pierdes tus deudas. Guarda una copia de vez en cuando; también sirve para pasarlas a otro equipo.</p>
+      <p>Si borras los datos del navegador, pierdes tus deudas. Guarda una copia de vez en cuando; también sirve para pasarlas a otro equipo. Incluye los pantallazos de tus pagos, así que no la compartas.</p>
       <div class="acciones">
         <button type="button" class="btn" data-accion="guardar-copia">Guardar copia</button>
         <button type="button" class="btn" data-accion="abrir-copia">Abrir una copia</button>
@@ -205,6 +216,7 @@
   <script src="src/js/finanzas.js"></script>
   <script src="src/js/analisis.js"></script>
   <script src="src/js/datos.js"></script>
+  <script src="src/js/recibos.js"></script>
   <script src="src/js/vista.js"></script>
   <script src="src/js/graficos.js"></script>
   <script src="src/js/main.js"></script>
